@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Little Collect Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:Arial}
+#sky{position:absolute;top:0;width:100%;height:60%;background:linear-gradient(#87ceeb,#bde0fe)}
+.cloud{position:absolute;width:120px;height:50px;background:white;border-radius:50px;opacity:.8}
+#grass{position:absolute;bottom:0;width:100%;height:40%;background:linear-gradient(#2d6a4f,#1b4332)}
+.item{position:absolute;width:70px;height:70px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:36px;cursor:pointer}
+#popup{position:fixed;bottom:60px;width:100%;text-align:center;font-size:18px;color:white;text-shadow:0 0 6px black;opacity:0;transition:.3s}
+#coins{position:fixed;bottom:15px;left:15px;background:rgba(0,0,0,.6);padding:8px 14px;border-radius:20px;color:gold}
+#invBtn{position:fixed;top:15px;right:15px;padding:8px 14px;border-radius:20px;border:none;background:#7b2cbf;color:white}
+#inventory{position:fixed;top:60px;right:15px;width:260px;background:rgba(0,0,0,.75);border-radius:12px;padding:12px;color:white;display:none}
+.invItem{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:6px}
+.sellBtn{background:#ff4d6d;border:none;border-radius:10px;padding:2px 8px;color:white;font-size:12px}
+#shop{position:fixed;top:15px;left:15px;background:rgba(0,0,0,.75);padding:12px;border-radius:12px;color:white;font-size:14px}
+.owned{background:black!important;color:gray!important}
+</style>
+</head>
+
+<body>
+
+<div id="sky">
+  <div class="cloud" style="left:40px;top:40px"></div>
+  <div class="cloud" style="left:220px;top:80px"></div>
+  <div class="cloud" style="left:70%;top:60px"></div>
+</div>
+<div id="grass"></div>
+
+<div id="coins">🪙 <span id="coinCount">0</span></div>
+
+<div id="shop">
+<b>🛒 Shop</b><br><br>
+
+X2 Objects — 250<br>
+<button id="buyX2">Buy</button><br><br>
+
+Better Rarity — 400<br>
+<button id="buyRarity">Buy</button><br><br>
+
+Faster Respawn — 180<br>
+<button id="buyRespawn">Buy</button><br><br>
+
+Coin Boost — 600<br>
+<button id="buyCoins">Buy</button><br><br>
+
+Lucky Find — 900<br>
+<button id="buyLucky">Buy</button>
+</div>
+
+<button id="invBtn">🎒 Inventory</button>
+<div id="inventory"></div>
+<div id="popup"></div>
+
+<script>
+let coins=0,currentObjects=0,maxObjects=3,respawnTime=2000;
+let x2=false,betterRarity=false,coinBoost=false,luckyFind=false;
+
+const coinUI=document.getElementById("coinCount");
+const popup=document.getElementById("popup");
+const inventoryUI=document.getElementById("inventory");
+const inventory={};
+
+const items=[
+{name:"Pebble",emoji:"🪨",rarity:"Common",chance:40,sell:2,color:"#6c757d"},
+{name:"Leaf",emoji:"🍃",rarity:"Uncommon",chance:25,sell:5,color:"#2d6a4f"},
+{name:"Gem",emoji:"💎",rarity:"Rare",chance:15,sell:15,color:"#7b2cbf"},
+{name:"Golden Leaf",emoji:"🍁",rarity:"Epic",chance:10,sell:40,color:"#ffb703"},
+{name:"Moon Crystal",emoji:"🌙",rarity:"Legendary",chance:7,sell:80,color:"#90dbf4"},
+{name:"Void Fragment",emoji:"🕳️",rarity:"Secret",chance:3,sell:200,color:"#000"}
+];
+
+function showPopup(t){
+ popup.textContent=t;
+ popup.style.opacity=1;
+ setTimeout(()=>popup.style.opacity=0,1500);
+}
+
+function updateInventory(){
+ inventoryUI.innerHTML="<b>Inventory</b><br><br>";
+ if(!Object.keys(inventory).length){
+  inventoryUI.innerHTML+="<i>Empty</i>";return;
+ }
+ for(let i in inventory){
+  inventoryUI.innerHTML+=`
+   <div class="invItem">
+    ${i} × ${inventory[i]}
+    <button class="sellBtn" onclick="sellItem('${i}')">Sell</button>
+   </div>`;
+ }
+}
+
+function sellItem(name){
+ const item=items.find(i=>i.name===name);
+ inventory[name]--;
+ let gain=Math.floor(item.sell*(coinBoost?1.5:1));
+ coins+=gain;coinUI.textContent=coins;
+ showPopup(`Sold ${name}! +${gain} Coins`);
+ if(inventory[name]<=0) delete inventory[name];
+ updateInventory();
+}
+
+function getRandomItem(){
+ let pool=items.map(i=>({...i}));
+ if(betterRarity){
+  pool.forEach(i=>{
+   if(i.rarity==="Common")i.chance=20;
+   if(i.rarity==="Uncommon")i.chance=15;
+   if(i.rarity==="Rare")i.chance=20;
+   if(i.rarity==="Epic")i.chance=15;
+   if(i.rarity==="Legendary")i.chance=20;
+   if(i.rarity==="Secret")i.chance=10;
+  });
+ }
+ let total=pool.reduce((a,b)=>a+b.chance,0);
+ let r=Math.random()*total;
+ for(let i of pool){if(r<i.chance)return i;r-=i.chance}
+}
+
+function spawnItem(){
+ if(currentObjects>=maxObjects)return;
+ const item=getRandomItem();
+ const el=document.createElement("div");
+ el.className="item";
+ el.textContent=item.emoji;
+ el.style.background=item.color;
+ el.style.left=Math.random()*(innerWidth-80)+"px";
+ el.style.top=innerHeight*0.65+Math.random()*80+"px";
+
+ el.onclick=()=>{
+  inventory[item.name]=(inventory[item.name]||0)+1;
+  showPopup(`You got ${item.name}! Rarity: ${item.rarity}`);
+
+  if(luckyFind && Math.random()<0.2){
+   inventory[item.name]++;
+   setTimeout(()=>showPopup(`🍀 Lucky Find! Extra ${item.name}`),300);
+  }
+
+  updateInventory();
+  el.remove();currentObjects--;
+  setTimeout(spawnItem,respawnTime);
+ };
+
+ document.body.appendChild(el);
+ currentObjects++;
+}
+
+invBtn.onclick=()=>{
+ inventoryUI.style.display=inventoryUI.style.display==="block"?"none":"block";
+};
+
+buyX2.onclick=()=>{
+ if(x2||coins<250)return showPopup("Not enough coins");
+ coins-=250;coinUI.textContent=coins;
+ maxObjects=6;x2=true;
+ buyX2.textContent="Owned";buyX2.classList.add("owned");
+ while(currentObjects<maxObjects)spawnItem();
+};
+
+buyRarity.onclick=()=>{
+ if(betterRarity||coins<400)return showPopup("Not enough coins");
+ coins-=400;coinUI.textContent=coins;
+ betterRarity=true;
+ buyRarity.textContent="Owned";buyRarity.classList.add("owned");
+};
+
+buyRespawn.onclick=()=>{
+ if(coins<180)return showPopup("Not enough coins");
+ coins-=180;coinUI.textContent=coins;
+ respawnTime=1000;
+ buyRespawn.textContent="Owned";buyRespawn.classList.add("owned");
+};
+
+buyCoins.onclick=()=>{
+ if(coinBoost||coins<600)return showPopup("Not enough coins");
+ coins-=600;coinUI.textContent=coins;
+ coinBoost=true;
+ buyCoins.textContent="Owned";buyCoins.classList.add("owned");
+};
+
+buyLucky.onclick=()=>{
+ if(luckyFind||coins<900)return showPopup("Not enough coins");
+ coins-=900;coinUI.textContent=coins;
+ luckyFind=true;
+ buyLucky.textContent="Owned";buyLucky.classList.add("owned");
+};
+
+for(let i=0;i<maxObjects;i++)spawnItem();
+</script>
+</body>
+    </html>
